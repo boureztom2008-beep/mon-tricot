@@ -29,9 +29,18 @@ button:focus-visible, input:focus-visible { outline:3px solid var(--accent); out
 #install p { margin:0 0 8px; }
 #install button { min-height:44px; }
 .rows { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-.rows div { text-align:center; }
-.rows strong { font-size:36px; line-height:1; font-variant-numeric:tabular-nums; }
-.rows button { width:64px; font-size:28px; padding:0; }
+.rows button { width:64px; flex:none; font-size:28px; padding:0; }
+.rows #show-rows { flex:1; min-width:0; font-size:17px; font-weight:500; padding:8px; }
+.rows strong { display:block; font-size:36px; line-height:1.1; font-variant-numeric:tabular-nums; }
+#show-rows span { color:var(--main); font-weight:600; text-decoration:underline; text-underline-offset:3px; }
+#summary[open] { display:flex; flex-direction:column; overflow:hidden; }
+#summary h2 { overflow-wrap:anywhere; }
+#summary-list { list-style:none; margin:0 0 16px; padding:0 16px; background:var(--card); border-radius:16px; overflow-y:auto; min-height:0; }
+#summary-list li { display:flex; justify-content:space-between; gap:12px; padding:12px 0; font-size:20px; border-bottom:1px solid var(--line); }
+#summary-list li:last-child { border-bottom:0; }
+#summary-list b { font-variant-numeric:tabular-nums; }
+#summary-list .unknown { color:var(--soft); font-weight:400; }
+#summary > button { flex:none; }
 #plus { flex:1; min-height:150px; background:var(--main); border:0; color:#fff; border-radius:32px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
 #plus:active { background:var(--press); }
 #stitches { font-size:clamp(72px, min(34vw, 22vh), 170px); line-height:1; font-variant-numeric:tabular-nums; }
@@ -68,7 +77,7 @@ label { display:block; margin-bottom:8px; }
   </section>
   <section class="rows" aria-label="Rangs">
     <button id="row-minus" aria-label="Enlever un rang">−</button>
-    <div>Rangs terminés<br><strong id="rows" aria-live="polite"></strong></div>
+    <button id="show-rows" aria-haspopup="dialog">Rangs terminés<strong id="rows" aria-live="polite"></strong><span>Voir le détail</span></button>
     <button id="row-plus" aria-label="Ajouter un rang">+</button>
   </section>
   <button id="plus" aria-label="Ajouter une maille"><span id="stitches" aria-live="polite"></span><small id="unit"></small></button>
@@ -92,6 +101,12 @@ label { display:block; margin-bottom:8px; }
   </div>
 </dialog>
 
+<dialog id="summary" aria-labelledby="summary-title">
+  <h2 id="summary-title"></h2>
+  <ul id="summary-list" tabindex="0"></ul>
+  <button data-close class="primary">Fermer</button>
+</dialog>
+
 <dialog id="naming" aria-labelledby="naming-title">
   <h2 id="naming-title"></h2>
   <form class="stack" id="naming-form">
@@ -113,12 +128,16 @@ label { display:block; margin-bottom:8px; }
 const $ = id => document.getElementById(id);
 const KEY = 'compteur-tricot:v1';
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
-const newProject = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, stitches: 0, rows: 0 });
+// history : les mailles de chaque rang terminé ; null = rang ajouté à la main, sans compte.
+const readHistory = p => Array.isArray(p.history)
+  ? p.history.map(n => n === null ? null : count(n))
+  : Array(Math.min(count(p.rows), 9999)).fill(null); // ancienne version : seul le nombre de rangs était gardé
+const newProject = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, stitches: 0, history: [] });
 
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    const projects = s.projects.map(p => ({ id: String(p.id), name: String(p.name), stitches: count(p.stitches), rows: count(p.rows) }));
+    const projects = s.projects.map(p => ({ id: String(p.id), name: String(p.name), stitches: count(p.stitches), history: readHistory(p) }));
     if (projects.length) return { projects, current: projects.some(p => p.id === s.current) ? s.current : projects[0].id };
   } catch {}
   const p = newProject('Mon tricot');
@@ -131,7 +150,7 @@ const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 function render() {
   const p = cur();
   $('name').textContent = p.name;
-  $('rows').textContent = p.rows;
+  $('rows').textContent = p.history.length;
   $('stitches').textContent = p.stitches;
   $('stitches').classList.toggle('long', p.stitches > 999);
   $('unit').textContent = p.stitches > 1 ? 'mailles' : 'maille';
@@ -164,9 +183,9 @@ function change(fn, message) {
 }
 $('plus').onclick = () => { navigator.vibrate?.(15); change(p => p.stitches++); };
 $('minus').onclick = () => change(p => p.stitches = Math.max(0, p.stitches - 1));
-$('row-plus').onclick = () => change(p => p.rows++);
-$('row-minus').onclick = () => change(p => p.rows = Math.max(0, p.rows - 1));
-$('done').onclick = () => { navigator.vibrate?.([30, 50, 30]); change(p => { p.rows++; p.stitches = 0; }, `Rang ${cur().rows + 1} terminé`); };
+$('row-plus').onclick = () => change(p => p.history.push(null), `Rang ${cur().history.length + 1} ajouté, sans compte de mailles`);
+$('row-minus').onclick = () => { const n = cur().history.length; if (n) change(p => p.history.pop(), `Rang ${n} enlevé`); };
+$('done').onclick = () => { navigator.vibrate?.([30, 50, 30]); change(p => { p.history.push(p.stitches); p.stitches = 0; }, `Rang ${cur().history.length + 1} terminé : ${plural(cur().stitches, 'maille')}`); };
 
 let onYes;
 function ask(title, yes, action) {
@@ -177,7 +196,7 @@ function ask(title, yes, action) {
 }
 $('confirm-yes').onclick = () => { $('confirm').close(); onYes(); };
 $('reset').onclick = () => ask(`Remettre « ${cur().name} » à zéro ?`, 'Oui, remettre à zéro',
-  () => change(p => { p.stitches = 0; p.rows = 0; }, 'Remis à zéro'));
+  () => change(p => { p.stitches = 0; p.history = []; }, 'Remis à zéro'));
 
 $('project').onclick = () => {
   $('list').replaceChildren(...state.projects.map(p => {
@@ -185,12 +204,29 @@ $('project').onclick = () => {
     b.className = 'item';
     b.setAttribute('aria-current', p.id === state.current);
     const s = document.createElement('small');
-    s.textContent = `${plural(p.rows, 'rang')}, ${plural(p.stitches, 'maille')}`;
+    s.textContent = `${plural(p.history.length, 'rang')}, ${plural(p.stitches, 'maille')}`;
     b.append(p.name, s);
     b.onclick = () => { change(() => state.current = p.id); $('projects').close(); };
     return b;
   }));
   $('projects').showModal();
+};
+$('show-rows').onclick = () => {
+  const p = cur();
+  const line = (n, value, now) => {
+    const li = document.createElement('li'), a = document.createElement('span'), b = document.createElement('b');
+    a.textContent = `Rang ${n}${now ? ' (en cours)' : ''}`;
+    b.textContent = value === null ? 'non compté' : plural(value, 'maille');
+    if (value === null) b.className = 'unknown';
+    li.append(a, b);
+    return li;
+  };
+  const lines = p.history.map((v, i) => line(i + 1, v));
+  lines.push(line(p.history.length + 1, p.stitches, true));
+  $('summary-title').textContent = `Mailles par rang : ${p.name}`;
+  $('summary-list').replaceChildren(...lines.reverse());
+  $('summary').showModal();
+  $('summary-list').scrollTop = 0;
 };
 let onName;
 function askName(title, value, action) {
