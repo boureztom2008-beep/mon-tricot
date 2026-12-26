@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mon tricot</title>
+<meta name="description" content="Compter les mailles et les rangs de ses tricots">
+<meta name="theme-color" content="#eef4f1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mon tricot">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root { --bg:#eef4f1; --ink:#173833; --soft:#4b6863; --main:#1f5c54; --press:#17463f; --line:#c3d5cf; --card:#fff; --accent:#b23f2e; color-scheme:light; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html, body { margin:0; height:100%; }
+body { background:var(--bg); color:var(--ink); font:18px/1.35 system-ui, -apple-system, sans-serif; -webkit-user-select:none; user-select:none; }
+button { font:inherit; font-weight:600; color:var(--ink); background:var(--card); border:2px solid var(--line); border-radius:16px; min-height:56px; padding:8px 16px; touch-action:manipulation; -webkit-tap-highlight-color:transparent; cursor:pointer; }
+button:active { background:#dbe8e3; }
+button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+#app { height:100vh; height:100dvh; max-width:560px; margin:0 auto; display:flex; flex-direction:column; gap:12px;
+  padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+#project { display:flex; align-items:center; justify-content:space-between; gap:12px; text-align:left; }
+#project b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:21px; }
+#project span { color:var(--soft); font-size:16px; flex:none; }
+#install { background:var(--card); border-radius:16px; padding:12px 16px; font-size:16px; }
+#install p { margin:0 0 8px; }
+#install button { min-height:44px; }
+.rows { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.rows div { text-align:center; }
+.rows strong { font-size:36px; line-height:1; font-variant-numeric:tabular-nums; }
+.rows button { width:64px; font-size:28px; padding:0; }
+#plus { flex:1; min-height:150px; background:var(--main); border:0; color:#fff; border-radius:32px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+#plus:active { background:var(--press); }
+#stitches { font-size:clamp(72px, min(34vw, 22vh), 170px); line-height:1; font-variant-numeric:tabular-nums; }
+#stitches.long { font-size:clamp(60px, min(24vw, 20vh), 130px); }
+#plus small { font-size:20px; font-weight:500; }
+.actions { display:grid; grid-template-columns:1fr 2fr; gap:12px; }
+.actions button { min-height:72px; font-size:20px; }
+#reset { min-height:48px; background:none; border:0; color:var(--accent); }
+dialog { width:min(480px, calc(100vw - 32px)); max-height:85vh; overflow:auto; border:0; border-radius:24px; padding:20px; color:var(--ink); background:var(--bg); }
+dialog::backdrop { background:rgba(12,34,30,.55); }
+h2 { margin:0 0 16px; font-size:24px; line-height:1.2; }
+#list { display:grid; gap:10px; margin-bottom:16px; }
+.item { width:100%; text-align:left; overflow-wrap:anywhere; }
+.item[aria-current=true] { border-color:var(--main); border-width:3px; }
+.item small { display:block; font-weight:400; color:var(--soft); font-size:16px; }
+.stack { display:grid; gap:10px; }
+.primary { background:var(--main); border-color:var(--main); color:#fff; }
+.primary:active { background:var(--press); }
+.danger { color:var(--accent); }
+input { width:100%; min-height:56px; border:2px solid var(--line); border-radius:16px; padding:8px 14px; font:inherit; font-size:20px; background:#fff; color:var(--ink); -webkit-user-select:text; user-select:text; }
+label { display:block; margin-bottom:8px; }
+#toast { position:fixed; left:50%; transform:translateX(-50%); top:calc(12px + env(safe-area-inset-top)); width:min(528px, calc(100vw - 32px)); background:var(--ink); color:#fff; border-radius:16px; padding:8px 8px 8px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; z-index:2; }
+#toast button { min-height:44px; border:0; }
+@media (max-height:480px) { #app { height:auto; min-height:100dvh; } }
+</style>
+</head>
+<body>
+<main id="app">
+  <button id="project" aria-haspopup="dialog"><b id="name"></b><span>Mes tricots</span></button>
+  <section id="install" hidden>
+    <p id="install-text"></p>
+    <button id="install-go" class="primary" hidden>Installer</button>
+    <button id="install-close">Plus tard</button>
+  </section>
+  <section class="rows" aria-label="Rangs">
+    <button id="row-minus" aria-label="Enlever un rang">−</button>
+    <div>Rangs terminés<br><strong id="rows" aria-live="polite"></strong></div>
+    <button id="row-plus" aria-label="Ajouter un rang">+</button>
+  </section>
+  <button id="plus" aria-label="Ajouter une maille"><span id="stitches" aria-live="polite"></span><small id="unit"></small></button>
+  <div class="actions">
+    <button id="minus" aria-label="Enlever une maille">− 1</button>
+    <button id="done">Rang terminé</button>
+  </div>
+  <button id="reset">Tout remettre à zéro</button>
+</main>
+
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="undo">Annuler</button></div>
+
+<dialog id="projects" aria-labelledby="projects-title">
+  <h2 id="projects-title">Mes tricots</h2>
+  <div id="list"></div>
+  <div class="stack">
+    <button id="new" class="primary">Nouveau tricot</button>
+    <button id="rename">Renommer ce tricot</button>
+    <button id="delete" class="danger">Supprimer ce tricot</button>
+    <button data-close>Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="naming" aria-labelledby="naming-title">
+  <h2 id="naming-title"></h2>
+  <form class="stack" id="naming-form">
+    <div><label for="naming-input">Nom du tricot</label><input id="naming-input" maxlength="40" autocomplete="off" required></div>
+    <button class="primary">Enregistrer</button>
+    <button type="button" data-close>Retour</button>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title"></h2>
+  <div class="stack">
+    <button id="confirm-no" data-close>Non, garder</button>
+    <button id="confirm-yes" class="danger"></button>
+  </div>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'compteur-tricot:v1';
+const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
+const newProject = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, stitches: 0, rows: 0 });
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    const projects = s.projects.map(p => ({ id: String(p.id), name: String(p.name), stitches: count(p.stitches), rows: count(p.rows) }));
+    if (projects.length) return { projects, current: projects.some(p => p.id === s.current) ? s.current : projects[0].id };
+  } catch {}
+  const p = newProject('Mon tricot');
+  return { projects: [p], current: p.id };
+}
+let state = load();
+const cur = () => state.projects.find(p => p.id === state.current);
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+function render() {
+  const p = cur();
+  $('name').textContent = p.name;
+  $('rows').textContent = p.rows;
+  $('stitches').textContent = p.stitches;
+  $('stitches').classList.toggle('long', p.stitches > 999);
+  $('unit').textContent = p.stitches > 1 ? 'mailles' : 'maille';
+}
+let saveFailed = false;
+function save() {
+  render();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; }
+  catch { if (!saveFailed) { saveFailed = true; toast('Attention : le compte ne peut pas être enregistré sur ce téléphone.'); } }
+}
+
+let toastTimer, undoState;
+function toast(text, before) {
+  undoState = before;
+  $('toast-text').textContent = text;
+  $('undo').hidden = !before;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 7000);
+}
+function hideToast() { $('toast').hidden = true; undoState = null; clearTimeout(toastTimer); }
+$('undo').onclick = () => { if (undoState) { state = JSON.parse(undoState); save(); } hideToast(); };
+
+function change(fn, message) {
+  const before = JSON.stringify(state);
+  hideToast();
+  fn(cur());
+  save();
+  if (message) toast(message, before);
+}
+$('plus').onclick = () => { navigator.vibrate?.(15); change(p => p.stitches++); };
+$('minus').onclick = () => change(p => p.stitches = Math.max(0, p.stitches - 1));
+$('row-plus').onclick = () => change(p => p.rows++);
+$('row-minus').onclick = () => change(p => p.rows = Math.max(0, p.rows - 1));
+$('done').onclick = () => { navigator.vibrate?.([30, 50, 30]); change(p => { p.rows++; p.stitches = 0; }, `Rang ${cur().rows + 1} terminé`); };
+
+let onYes;
+function ask(title, yes, action) {
+  $('confirm-title').textContent = title;
+  $('confirm-yes').textContent = yes;
+  onYes = action;
+  $('confirm').showModal();
+}
+$('confirm-yes').onclick = () => { $('confirm').close(); onYes(); };
+$('reset').onclick = () => ask(`Remettre « ${cur().name} » à zéro ?`, 'Oui, remettre à zéro',
+  () => change(p => { p.stitches = 0; p.rows = 0; }, 'Remis à zéro'));
+
+$('project').onclick = () => {
+  $('list').replaceChildren(...state.projects.map(p => {
+    const b = document.createElement('button');
+    b.className = 'item';
+    b.setAttribute('aria-current', p.id === state.current);
+    const s = document.createElement('small');
+    s.textContent = `${plural(p.rows, 'rang')}, ${plural(p.stitches, 'maille')}`;
+    b.append(p.name, s);
+    b.onclick = () => { change(() => state.current = p.id); $('projects').close(); };
+    return b;
+  }));
+  $('projects').showModal();
+};
+let onName;
+function askName(title, value, action) {
+  $('projects').close();
+  $('naming-title').textContent = title;
+  $('naming-input').value = value;
+  onName = action;
+  $('naming').showModal();
+  $('naming-input').focus();
+}
+$('naming-form').onsubmit = e => {
+  e.preventDefault();
+  const name = $('naming-input').value.trim();
+  if (!name) return;
+  $('naming').close();
+  onName(name);
+};
+$('new').onclick = () => askName('Nouveau tricot', '', name => change(() => { const p = newProject(name); state.projects.push(p); state.current = p.id; }));
+$('rename').onclick = () => askName('Renommer ce tricot', cur().name, name => change(p => p.name = name));
+$('delete').onclick = () => {
+  $('projects').close();
+  ask(`Supprimer « ${cur().name} » ?`, 'Oui, supprimer', () => change(p => {
+    state.projects = state.projects.filter(x => x !== p);
+    if (!state.projects.length) state.projects.push(newProject('Mon tricot'));
+    state.current = state.projects[0].id;
+  }, 'Tricot supprimé'));
+};
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// Garde l'écran allumé tant que l'appli est affichée.
+let lock;
+async function keepAwake() {
+  if (document.visibilityState !== 'visible' || (lock && !lock.released)) return;
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+}
+document.addEventListener('visibilitychange', keepAwake);
+document.addEventListener('click', keepAwake);
+keepAwake();
+
+// Aide à l'installation, masquée une fois l'appli installée.
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isApple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+if (!installed) {
+  $('install-text').textContent = isApple
+    ? 'Pour installer l’appli : touchez Partager dans Safari, puis « Sur l’écran d’accueil ».'
+    : 'Pour installer l’appli : ouvrez le menu ⋮ du navigateur, puis « Ajouter à l’écran d’accueil ».';
+  $('install').hidden = false;
+}
+let installEvent;
+addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installEvent = e;
+  $('install-text').textContent = 'Installez l’appli pour la retrouver sur votre écran d’accueil.';
+  $('install-go').hidden = false;
+});
+$('install-go').onclick = () => { installEvent?.prompt(); $('install').hidden = true; };
+$('install-close').onclick = () => $('install').hidden = true;
+addEventListener('appinstalled', () => $('install').hidden = true);
+
+navigator.storage?.persist?.();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+render();
+</script>
+</body>
+</html>
