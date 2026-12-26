@@ -62,6 +62,40 @@ h2 { margin:0 0 16px; font-size:24px; line-height:1.2; }
 .danger { color:var(--accent); }
 input { width:100%; min-height:56px; border:2px solid var(--line); border-radius:16px; padding:8px 14px; font:inherit; font-size:20px; background:#fff; color:var(--ink); -webkit-user-select:text; user-select:text; }
 label { display:block; margin-bottom:8px; }
+#guide { flex:1 1 170px; min-height:170px; overflow-y:auto; background:var(--card); border-radius:20px; padding:14px 18px; }
+#guide p, #guide h2 { margin:0 0 8px; overflow-wrap:anywhere; }
+#g-where { color:var(--soft); font-size:16px; }
+#g-row { font-size:23px; }
+#g-text { font-size:20px; }
+#g-note { font-size:16px; color:var(--soft); border-left:4px solid var(--line); padding-left:10px; }
+#g-badge { background:#fbe5df; color:#8a2d1f; border-radius:12px; padding:8px 12px; font-weight:700; }
+#g-count { font-weight:700; }
+#g-terms { display:flex; flex-wrap:wrap; gap:8px; }
+#g-terms button { min-height:44px; padding:4px 14px; font-size:16px; }
+#g-done { flex:none; min-height:112px; font-size:26px; border:0; border-radius:28px; }
+#mode { min-height:44px; background:none; border:0; color:var(--main); text-decoration:underline; text-underline-offset:3px; font-size:17px; padding:4px; }
+.guided #plus { flex:none; min-height:130px; }
+.guided #stitches, .guided #stitches.long { font-size:64px; }
+.guided .rows strong { font-size:28px; }
+.guided .rows #show-rows { padding:4px; }
+.foot { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.foot button { min-height:52px; font-size:17px; padding:6px 8px; }
+#editor, #viewer { width:min(720px, 100vw); max-width:100vw; height:100vh; height:100dvh; max-height:none; border-radius:0; padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+#editor p { margin:0 0 14px; }
+.step { background:var(--card); border-radius:18px; padding:14px; margin-bottom:14px; display:grid; gap:12px; }
+.step .pair { display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:12px; align-items:end; }
+.step label { font-size:16px; margin:0; }
+.step input { margin-top:4px; }
+.check { font-size:16px; margin:0 !important; color:var(--main); font-weight:600; }
+.check.warn { color:var(--accent); }
+summary { min-height:44px; display:flex; align-items:center; font-weight:600; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+textarea { width:100%; border:2px solid var(--line); border-radius:12px; padding:10px; font:inherit; font-size:17px; background:#fff; color:var(--ink); -webkit-user-select:text; user-select:text; resize:vertical; }
+textarea:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+#viewer { background:#5b6b67; }
+#viewer .bar { position:sticky; top:0; z-index:1; margin-bottom:12px; }
+#viewer .bar button { width:100%; }
+#pages { display:grid; gap:12px; color:#fff; }
+#pages canvas { width:100%; height:auto; background:#fff; display:block; }
 #toast { position:fixed; left:50%; transform:translateX(-50%); top:calc(12px + env(safe-area-inset-top)); width:min(528px, calc(100vw - 32px)); background:var(--ink); color:#fff; border-radius:16px; padding:8px 8px 8px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; z-index:2; }
 #toast button { min-height:44px; border:0; }
 @media (max-height:480px) { #app { height:auto; min-height:100dvh; } }
@@ -80,12 +114,27 @@ label { display:block; margin-bottom:8px; }
     <button id="show-rows" aria-haspopup="dialog">Rangs terminés<strong id="rows" aria-live="polite"></strong><span>Voir le détail</span></button>
     <button id="row-plus" aria-label="Ajouter un rang">+</button>
   </section>
+  <section id="guide" aria-label="Guide" tabindex="0" hidden>
+    <p id="g-where"></p>
+    <h2 id="g-row" aria-live="polite"></h2>
+    <p id="g-badge"></p>
+    <p id="g-count"></p>
+    <p id="g-note"></p>
+    <p id="g-text"></p>
+    <div id="g-terms"></div>
+  </section>
+  <button id="g-done" class="primary" hidden>Rang terminé</button>
   <button id="plus" aria-label="Ajouter une maille"><span id="stitches" aria-live="polite"></span><small id="unit"></small></button>
-  <div class="actions">
+  <div class="actions" id="actions">
     <button id="minus" aria-label="Enlever une maille">− 1</button>
     <button id="done">Rang terminé</button>
   </div>
-  <button id="reset">Tout remettre à zéro</button>
+  <button id="mode" hidden></button>
+  <div class="foot">
+    <button id="pattern">Ajouter un modèle</button>
+    <button id="reset">Remettre à zéro</button>
+  </div>
+  <input type="file" id="file" accept="application/pdf,.pdf" hidden>
 </main>
 
 <div id="toast" role="status" hidden><span id="toast-text"></span><button id="undo">Annuler</button></div>
@@ -124,7 +173,49 @@ label { display:block; margin-bottom:8px; }
   </div>
 </dialog>
 
-<script>
+<dialog id="menu" aria-labelledby="menu-title">
+  <h2 id="menu-title">Modèle</h2>
+  <p id="menu-text"></p>
+  <div class="stack">
+    <button id="m-view">Voir le PDF</button>
+    <button id="m-edit">Modifier le guide</button>
+    <button id="m-file">Choisir un PDF</button>
+    <button id="m-remove" class="danger">Enlever le modèle</button>
+    <button data-close>Fermer</button>
+  </div>
+</dialog>
+
+<dialog id="sizes" aria-labelledby="sizes-title">
+  <h2 id="sizes-title">Quelle taille ?</h2>
+  <div class="stack" id="sizes-list"></div>
+</dialog>
+
+<dialog id="info" aria-labelledby="info-title">
+  <h2 id="info-title"></h2>
+  <p id="info-text"></p>
+  <button data-close class="primary" style="width:100%">Fermer</button>
+</dialog>
+
+<dialog id="editor" aria-labelledby="editor-title">
+  <h2 id="editor-title">Vérifier le guide</h2>
+  <p id="e-intro"></p>
+  <div id="e-steps"></div>
+  <div class="stack">
+    <button id="e-add">Ajouter une étape</button>
+    <label>Rangs déjà tricotés<input id="e-rows" type="number" inputmode="numeric" min="0" max="9999"></label>
+    <p id="e-total" role="status"></p>
+    <button id="e-save" class="primary">Enregistrer le guide</button>
+    <button data-close>Annuler</button>
+  </div>
+</dialog>
+
+<dialog id="viewer" aria-label="PDF du modèle">
+  <div class="bar"><button data-close>Fermer</button></div>
+  <div id="pages"></div>
+</dialog>
+
+<script type="module">
+import { readLines, parsePattern, chooseSize, plan, termsIn, rowsToText, textToRows } from './guide.js';
 const $ = id => document.getElementById(id);
 const KEY = 'compteur-tricot:v1';
 const count = n => Number.isSafeInteger(n) && n > 0 ? n : 0;
@@ -134,10 +225,19 @@ const readHistory = p => Array.isArray(p.history)
   : Array(Math.min(count(p.rows), 9999)).fill(null); // ancienne version : seul le nombre de rangs était gardé
 const newProject = name => ({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name, stitches: 0, history: [] });
 
+const orNull = n => Number.isSafeInteger(n) && n >= 0 ? n : null;
+const readGuide = g => Array.isArray(g?.sections) && g.sections.length ? {
+  size: String(g.size ?? ''), outro: String(g.outro ?? ''),
+  glossary: (g.glossary ?? []).map(t => ({ term: String(t.term), text: String(t.text) })),
+  sections: g.sections.map(s => ({ title: String(s.title), note: String(s.note ?? ''), from: count(s.from) || 1, repeat: Math.min(count(s.repeat) || 1, 500),
+    cast: orNull(s.cast), end: orNull(s.end), rows: s.rows.map(r => ({ side: String(r.side ?? ''), text: String(r.text), end: orNull(r.end) })) })),
+} : null;
+
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    const projects = s.projects.map(p => ({ id: String(p.id), name: String(p.name), stitches: count(p.stitches), history: readHistory(p) }));
+    const projects = s.projects.map(p => ({ id: String(p.id), name: String(p.name), stitches: count(p.stitches), history: readHistory(p),
+      guide: readGuide(p.guide), pdf: p.pdf?.id ? { id: String(p.pdf.id), name: String(p.pdf.name) } : null, counting: !!p.counting }));
     if (projects.length) return { projects, current: projects.some(p => p.id === s.current) ? s.current : projects[0].id };
   } catch {}
   const p = newProject('Mon tricot');
@@ -147,13 +247,61 @@ let state = load();
 const cur = () => state.projects.find(p => p.id === state.current);
 const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
 
+// Le rang à tricoter maintenant, d'après le guide.
+let planned = {};
+function guideNow(p = cur()) {
+  if (!p.guide) return null;
+  const key = JSON.stringify(p.guide);
+  if (planned.key !== key) planned = { key, steps: plan(p.guide).steps };
+  return { total: planned.steps.length, step: planned.steps[p.history.length] };
+}
+const setText = (id, text) => { $(id).textContent = text; $(id).hidden = !text; };
+let shownRow;
+function renderGuide(p) {
+  const now = guideNow(p), counting = !now || p.counting;
+  document.body.classList.toggle('guided', !!now);
+  $('guide').hidden = !now;
+  $('g-done').hidden = counting || !now.step;
+  $('plus').hidden = $('actions').hidden = !counting;
+  $('mode').hidden = !now?.step;
+  $('mode').textContent = p.counting ? 'Revenir au gros bouton « Rang terminé »' : 'Compter les mailles une par une';
+  $('pattern').textContent = p.pdf || p.guide ? 'Modèle' : 'Ajouter un modèle';
+  if (!now) return;
+  $('rows').textContent = `${p.history.length} sur ${now.total}`;
+  const s = now.step, row = `${p.id}:${p.history.length}`;
+  if (shownRow !== row) { $('guide').scrollTop = 0; shownRow = row; }
+  if (!s) {
+    setText('g-where', ''); setText('g-row', 'Bravo, le modèle est terminé !'); setText('g-badge', ''); setText('g-note', '');
+    setText('g-text', p.guide.outro); setText('g-count', ''); $('g-terms').replaceChildren();
+    return;
+  }
+  const sec = p.guide.sections[s.section], by = s.before !== null && s.after !== null ? s.after - s.before : 0;
+  setText('g-where', sec.title + (sec.repeat > 1 ? ` : répétition ${s.rep} sur ${sec.repeat}` : ''));
+  setText('g-row', `Rang ${sec.from + s.i}${sec.from === 1 ? ` sur ${sec.rows.length}` : ''}${s.row.side ? `, côté ${s.row.side}` : ''}`);
+  setText('g-badge', by > 0 ? `Augmentation : + ${plural(by, 'maille')}` : by < 0 ? `Diminution : − ${plural(-by, 'maille')}` : '');
+  const start = s.rep === 1 && s.i === 0;
+  setText('g-note', start ? [sec.cast !== null ? `D'abord, montez ${plural(sec.cast, 'maille')}.` : '', sec.note.replace(/,?\s*comme suit\s*:$/i, '.')].filter(Boolean).join(' ') : '');
+  setText('g-text', s.row.text);
+  setText('g-count', s.before === null ? (s.after === null ? '' : `${plural(s.after, 'maille')} à la fin du rang`)
+    : `${plural(s.before, 'maille')} sur l'aiguille` + (by ? `, puis ${s.after} à la fin du rang` : ''));
+  $('g-terms').replaceChildren(...termsIn(s.row.text, p.guide.glossary).map(g => {
+    const b = document.createElement('button');
+    b.textContent = `${g.term} ?`;
+    b.onclick = () => info(g.term, g.text);
+    return b;
+  }));
+}
+function info(title, text) { $('info-title').textContent = title; $('info-text').textContent = text; $('info').showModal(); }
+
 function render() {
   const p = cur();
   $('name').textContent = p.name;
   $('rows').textContent = p.history.length;
   $('stitches').textContent = p.stitches;
   $('stitches').classList.toggle('long', p.stitches > 999);
-  $('unit').textContent = p.stitches > 1 ? 'mailles' : 'maille';
+  const target = guideNow(p)?.step?.before;
+  $('unit').textContent = target ? `sur ${plural(target, 'maille')}` : p.stitches > 1 ? 'mailles' : 'maille';
+  renderGuide(p);
 }
 let saveFailed = false;
 function save() {
@@ -181,11 +329,26 @@ function change(fn, message) {
   save();
   if (message) toast(message, before);
 }
-$('plus').onclick = () => { navigator.vibrate?.(15); change(p => p.stitches++); };
+$('plus').onclick = () => {
+  const full = guideNow()?.step?.before === cur().stitches + 1;
+  navigator.vibrate?.(full ? [80, 60, 80] : 15);
+  change(p => p.stitches++);
+  if (full) toast('Toutes les mailles du rang sont faites');
+};
 $('minus').onclick = () => change(p => p.stitches = Math.max(0, p.stitches - 1));
-$('row-plus').onclick = () => change(p => p.history.push(null), `Rang ${cur().history.length + 1} ajouté, sans compte de mailles`);
+// Mailles du rang en cours : comptées à la main, sinon celles prévues par le guide.
+function rowValue(p) {
+  const s = guideNow(p)?.step;
+  return p.stitches || !s ? p.stitches : s.after ?? s.before;
+}
+$('g-done').onclick = $('done').onclick = () => {
+  navigator.vibrate?.([30, 50, 30]);
+  const value = rowValue(cur());
+  change(p => { p.history.push(value); p.stitches = 0; }, `Rang ${cur().history.length + 1} terminé${value === null ? '' : ` : ${plural(value, 'maille')}`}`);
+};
+$('mode').onclick = () => change(p => p.counting = !p.counting);
+$('row-plus').onclick = () => cur().guide ? $('g-done').onclick() : change(p => p.history.push(null), `Rang ${cur().history.length + 1} ajouté, sans compte de mailles`);
 $('row-minus').onclick = () => { const n = cur().history.length; if (n) change(p => p.history.pop(), `Rang ${n} enlevé`); };
-$('done').onclick = () => { navigator.vibrate?.([30, 50, 30]); change(p => { p.history.push(p.stitches); p.stitches = 0; }, `Rang ${cur().history.length + 1} terminé : ${plural(cur().stitches, 'maille')}`); };
 
 let onYes;
 function ask(title, yes, action) {
@@ -255,6 +418,192 @@ $('delete').onclick = () => {
   }, 'Tricot supprimé'));
 };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+// ---------- Modèle PDF ----------
+// Les PDF restent sur le téléphone, dans IndexedDB ; rien n'est envoyé sur internet.
+const db = (mode, fn) => new Promise((ok, fail) => {
+  const open = indexedDB.open('compteur-tricot', 1);
+  open.onupgradeneeded = () => open.result.createObjectStore('pdf');
+  open.onerror = () => fail(open.error);
+  open.onsuccess = () => {
+    const tx = open.result.transaction('pdf', mode), req = fn(tx.objectStore('pdf'));
+    tx.oncomplete = () => { open.result.close(); ok(req.result); };
+    tx.onerror = tx.onabort = () => { open.result.close(); fail(tx.error); };
+  };
+});
+// Efface au démarrage les PDF qui ne servent plus (plus tôt, « Annuler » ne pourrait pas les rendre).
+db('readonly', s => s.getAllKeys()).then(keys => {
+  const used = new Set(state.projects.map(p => p.pdf?.id));
+  const old = keys.filter(k => !used.has(k));
+  if (old.length) return db('readwrite', s => { let r; for (const k of old) r = s.delete(k); return r; });
+}).catch(() => {});
+
+async function openPdf(data) {
+  const pdfjs = await import('./vendor/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL('vendor/pdf.worker.min.mjs', document.baseURI).href;
+  return pdfjs.getDocument({ data: new Uint8Array(data.slice(0)), isEvalSupported: false }).promise;
+}
+
+let draft; // { guide, data, name } en cours de vérification
+$('pattern').onclick = () => {
+  const p = cur();
+  if (!p.pdf && !p.guide) {
+    $('menu-text').textContent = 'Choisissez le PDF du modèle. L’appli le lit et prépare un guide rang par rang. Le PDF reste sur ce téléphone.';
+  } else $('menu-text').textContent = [p.pdf?.name, p.guide?.size && `Taille : ${p.guide.size}`].filter(Boolean).join('. ');
+  $('m-view').hidden = !p.pdf;
+  $('m-edit').textContent = p.guide ? 'Modifier le guide' : 'Écrire le guide à la main';
+  $('m-file').textContent = p.pdf ? 'Changer de PDF ou de taille' : 'Choisir un PDF';
+  $('m-file').classList.toggle('primary', !p.pdf);
+  $('m-remove').hidden = !p.pdf && !p.guide;
+  $('menu').showModal();
+};
+$('m-file').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const file = $('file').files[0];
+  $('file').value = '';
+  if (!file) return;
+  $('menu').close();
+  toast('Lecture du modèle…');
+  let pdf;
+  try {
+    const data = await file.arrayBuffer();
+    pdf = await openPdf(data);
+    const parsed = parsePattern(await readLines(pdf));
+    hideToast();
+    const go = i => edit(chooseSize(parsed, i), { data, name: file.name, fresh: true });
+    if (parsed.sizes.length < 2) return go(0);
+    $('sizes-list').replaceChildren(...parsed.sizes.map((name, i) => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.onclick = () => { $('sizes').close(); go(i); };
+      return b;
+    }));
+    $('sizes').showModal();
+  } catch (e) {
+    console.error(e);
+    hideToast();
+    info('Ce PDF ne s’ouvre pas', e?.name === 'PasswordException' ? 'Il est protégé par un mot de passe.' : 'Le fichier est peut-être abîmé, ou ce n’est pas un PDF. Essayez de le télécharger à nouveau.');
+  } finally { pdf?.destroy(); }
+};
+$('m-edit').onclick = () => { $('menu').close(); edit(structuredClone(cur().guide) ?? { size: '', glossary: [], outro: '', sections: [] }, {}); };
+$('m-remove').onclick = () => { $('menu').close(); ask('Enlever le modèle et son guide ?', 'Oui, enlever', () => change(p => { p.pdf = null; p.guide = null; p.counting = false; }, 'Modèle enlevé')); };
+
+function field(label, el) { const l = document.createElement('label'); l.append(label, el); return l; }
+function input(value, set, type = 'text') {
+  const el = document.createElement('input');
+  el.type = type;
+  if (type === 'number') { el.inputMode = 'numeric'; el.min = 0; el.max = 9999; }
+  el.value = value ?? '';
+  el.oninput = () => { set(type === 'number' ? (el.value === '' ? null : count(Math.floor(+el.value))) : el.value); check(); };
+  return el;
+}
+function area(value, rows, set) {
+  const el = document.createElement('textarea');
+  el.rows = rows; el.value = value;
+  el.oninput = () => { set(el.value); check(); };
+  return el;
+}
+const usable = g => ({ ...g, sections: g.sections.filter(s => s.rows.length).map(s => ({ ...s, title: s.title.trim() || 'Étape', repeat: Math.min(s.repeat || 1, 500) })) });
+
+function edit(guide, extra) {
+  draft = { guide, ...extra };
+  $('editor-title').textContent = extra.fresh ? 'Vérifier le guide' : 'Modifier le guide';
+  $('e-intro').textContent = guide.sections.length
+    ? 'Comparez avec le modèle avant de commencer. Vous pouvez tout corriger ici.'
+    : extra.fresh ? 'Je n’ai pas trouvé de consignes rang par rang dans ce PDF. Vous pouvez ajouter les étapes à la main, ou enregistrer pour garder seulement le PDF.'
+    : 'Ajoutez une étape, puis écrivez une ligne par rang.';
+  $('e-rows').value = cur().history.length;
+  drawSteps();
+  $('editor').showModal();
+  $('editor').scrollTop = 0;
+}
+function drawSteps() {
+  $('e-steps').replaceChildren(...draft.guide.sections.map((s, k) => {
+    const box = document.createElement('section'), pair = document.createElement('div'), note = document.createElement('p');
+    box.className = 'step'; pair.className = 'pair'; note.className = 'check';
+    if (k === 0 || s.cast !== null) pair.append(field('Mailles montées', input(s.cast, v => s.cast = v, 'number')));
+    pair.append(field('Nombre de fois', input(s.repeat, v => { s.repeat = v; s.unsure = false; }, 'number')),
+      field('Mailles à la fin', input(s.end, v => s.end = v, 'number')));
+    const more = document.createElement('details'), sum = document.createElement('summary');
+    more.open = !s.rows.length;
+    more.append(sum, field('Une ligne par rang', area(rowsToText(s.rows), Math.min(12, Math.max(5, s.rows.length)), v => s.rows = textToRows(v))),
+      field('Remarque au début de l’étape', area(s.note, 2, v => s.note = v)));
+    const del = document.createElement('button');
+    del.textContent = 'Supprimer cette étape'; del.className = 'danger';
+    del.onclick = () => { draft.guide.sections.splice(k, 1); drawSteps(); };
+    more.append(del);
+    box.append(field('Étape', input(s.title, v => s.title = v)), pair, note, more);
+    return box;
+  }));
+  check();
+}
+function check() {
+  const { steps, checks } = plan({ ...draft.guide, sections: draft.guide.sections.map(s => ({ ...s, repeat: Math.min(s.repeat || 1, 500) })) });
+  draft.guide.sections.forEach((s, k) => {
+    const box = $('e-steps').children[k], c = checks[k], p = box.querySelector('.check');
+    box.querySelector('summary').textContent = `Voir les consignes (${plural(s.rows.length, 'rang')})`;
+    const [warn, text] = !s.rows.length ? [true, 'Cette étape n’a pas encore de consignes.']
+      : s.unsure ? [true, 'À vérifier : le modèle ne dit pas clairement combien de fois répéter.']
+      : c.status === 'mismatch' ? [true, `À vérifier : je calcule ${plural(c.computed, 'maille')} à la fin, au lieu de ${s.end}.`]
+      : c.status === 'ok' ? [false, `Le compte est juste : de ${c.start} à ${plural(c.end, 'maille')}.`]
+      : c.status === 'computed' ? [false, `D’après les consignes : de ${c.start} à ${plural(c.end, 'maille')}.`]
+      : [false, 'Le nombre de mailles ne peut pas être calculé pour tous les rangs.'];
+    p.textContent = text;
+    p.classList.toggle('warn', warn);
+  });
+  $('e-total').textContent = steps.length ? `Total : ${plural(steps.length, 'rang')}` : '';
+}
+$('e-add').onclick = () => {
+  const g = draft.guide;
+  g.sections.push({ title: `Étape ${g.sections.length + 1}`, note: '', from: 1, repeat: 1, cast: null, end: null, rows: [] });
+  drawSteps();
+  $('e-steps').lastChild.scrollIntoView({ block: 'center' });
+};
+$('e-save').onclick = async () => {
+  const { data, name } = draft, made = usable(draft.guide), guide = made.sections.length ? made : null;
+  let pdf = cur().pdf;
+  if (data) {
+    pdf = { id: newProject('').id, name };
+    try { await db('readwrite', s => s.put(data, pdf.id)); }
+    catch { pdf = null; }
+  }
+  const lost = data && !pdf, done = Math.min(count(Math.floor(+$('e-rows').value)), 9999);
+  $('editor').close();
+  change(p => {
+    p.guide = readGuide(guide); p.pdf = pdf;
+    if (!p.guide) p.counting = false;
+    const steps = p.guide ? plan(p.guide).steps : [];
+    p.history.length = Math.min(p.history.length, done);
+    while (p.history.length < done) { const s = steps[p.history.length]; p.history.push(s?.after ?? s?.before ?? null); }
+  }, lost ? 'Guide enregistré, mais pas le PDF : le téléphone manque de place' : guide ? 'Guide enregistré' : 'PDF enregistré');
+};
+
+let viewing = 0;
+$('m-view').onclick = async () => {
+  $('menu').close();
+  const turn = ++viewing;
+  $('pages').textContent = 'Ouverture…';
+  $('viewer').showModal();
+  let pdf;
+  try {
+    const data = await db('readonly', s => s.get(cur().pdf.id));
+    if (!data) throw new Error('PDF absent');
+    pdf = await openPdf(data);
+    $('pages').textContent = '';
+    for (let n = 1; n <= pdf.numPages && turn === viewing; n++) {
+      const page = await pdf.getPage(n), base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(1400, $('pages').clientWidth * 2) / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `Page ${n} sur ${pdf.numPages}`);
+      if (turn !== viewing) break;
+      $('pages').append(canvas);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    }
+  } catch (e) { console.error(e); if (turn === viewing) $('pages').textContent = 'Le PDF ne peut pas s’afficher. Vous pouvez l’ajouter à nouveau depuis « Modèle ».'; }
+  finally { pdf?.destroy(); }
+};
+$('viewer').addEventListener('close', () => { viewing++; $('pages').replaceChildren(); });
 
 // Garde l'écran allumé tant que l'appli est affichée.
 let lock;

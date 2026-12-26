@@ -1,7 +1,7 @@
 // Affiche la copie enregistrée tout de suite, puis la met à jour en arrière-plan.
 const PREFIX = 'compteur-tricot-';
-const CACHE = PREFIX + 'v1';
-const FILES = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+const CACHE = PREFIX + 'v2';
+const FILES = ['./', 'guide.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
